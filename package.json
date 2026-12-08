@@ -33,6 +33,8 @@
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sucrase": "^3.35.1",
+    "wasmoon": "^1.16.0",
     "ws": "^8.23.1",
     "y-codemirror.next": "^0.3.6",
     "y-protocols": "^1.0.7",
