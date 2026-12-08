@@ -29,6 +29,7 @@ const OUTPUT_FLUSH_MS = 50;
 const SERVER_ORIGIN = Symbol("server");
 
 export class RoomLimitError extends Error {}
+export class UnsupportedLanguageError extends Error {}
 
 export class Room {
   readonly code: string;
@@ -145,7 +146,11 @@ export class Room {
   /** Runs the pad's current code. Returns false if a run is already going. */
   startRun(by: string): boolean {
     if (this.runAbort) return false;
+    // Any client can write `meta.language`, so check it before trusting it.
     const { language } = readMeta(this.doc);
+    if (!availableLanguages().includes(language)) {
+      throw new UnsupportedLanguageError(`Can't run language "${language}"`);
+    }
     const source = codeText(this.doc, language).toString();
     const abort = new AbortController();
     this.runAbort = abort;

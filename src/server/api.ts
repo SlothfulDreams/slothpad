@@ -1,6 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ROOM_CODE_PATTERN } from "../lib/pad-doc.ts";
-import { createRoom, getRoom, RoomLimitError } from "./rooms.ts";
+import {
+  createRoom,
+  getRoom,
+  RoomLimitError,
+  UnsupportedLanguageError,
+} from "./rooms.ts";
 
 const MAX_BODY_BYTES = 1024;
 const MAX_NAME_LENGTH = 40;
@@ -95,6 +100,8 @@ export async function handleApi(
   } catch (error) {
     if (error instanceof HttpError) {
       send(res, error.status, { error: error.message });
+    } else if (error instanceof UnsupportedLanguageError) {
+      send(res, 400, { error: error.message });
     } else if (error instanceof RoomLimitError) {
       send(res, 503, { error: error.message });
     } else {

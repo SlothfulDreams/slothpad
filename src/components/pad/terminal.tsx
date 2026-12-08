@@ -111,8 +111,7 @@ export function Terminal({ doc, runningBy, runError }: Props) {
           </p>
         ) : (
           entries.map((entry, i) => (
-            // Entries are append-only (or cleared all at once), so the index is stable.
-            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            // biome-ignore lint/suspicious/noArrayIndexKey: entries have no ids and are plain text, so index keys only cost a re-render
             <Entry key={i} entry={entry} />
           ))
         )}
