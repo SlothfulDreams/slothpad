@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server.ts",
+    "dev": "bun run --parallel dev:web dev:pad",
+    "dev:web": "next dev",
+    "dev:pad": "PORT=4000 CLIENT_ORIGIN=http://localhost:3000 node --watch src/server/main.ts",
     "build": "next build",
-    "start": "NODE_ENV=production node server.ts",
+    "start": "next start",
+    "start:pad": "node src/server/main.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check",
     "format": "biome format --write"

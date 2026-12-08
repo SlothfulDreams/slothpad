@@ -106,8 +106,15 @@ const SANDBOX_HOME = path.join(CACHE_DIR, "home");
 mkdirSync(SANDBOX_HOME, { recursive: true });
 
 /** Host paths that may hold user data, sockets or credentials. */
-const HIDDEN_DIRS = ["/home", "/root", "/run", "/tmp", "/mnt", "/media", "/srv"]
-  .filter((dir) => existsSync(dir));
+const HIDDEN_DIRS = [
+  "/home",
+  "/root",
+  "/run",
+  "/tmp",
+  "/mnt",
+  "/media",
+  "/srv",
+].filter((dir) => existsSync(dir));
 
 const toolPaths = [...TOOLS.values()];
 /** Toolchains installed inside a hidden dir (e.g. fnm's node) get re-exposed read-only. */
@@ -179,7 +186,9 @@ export async function execute(
   { signal, onOutput }: ExecuteOptions,
 ): Promise<RunResult> {
   if (!AVAILABLE.includes(language)) {
-    throw new Error(`${LANGUAGES[language].label} is not available on this server`);
+    throw new Error(
+      `${LANGUAGES[language].label} is not available on this server`,
+    );
   }
   const { file } = LANGUAGES[language];
   const work = await mkdtemp(path.join(SANDBOX_ROOT, "run-"));
@@ -230,7 +239,16 @@ function runStep(
   const command = tool.startsWith("./") ? tool : (TOOLS.get(tool) as string);
   const child = spawn(
     BWRAP,
-    [...BASE_SANDBOX_ARGS, "--bind", work, work, "--chdir", work, command, ...args],
+    [
+      ...BASE_SANDBOX_ARGS,
+      "--bind",
+      work,
+      work,
+      "--chdir",
+      work,
+      command,
+      ...args,
+    ],
     { stdio: ["ignore", "pipe", "pipe"] },
   );
 
