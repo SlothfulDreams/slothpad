@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LANGUAGES, type LanguageId } from "@/lib/languages";
@@ -19,6 +20,17 @@ type Props = {
   onRename: () => void;
 };
 
+// Excalidraw is large; only load it once someone opens the board.
+const Whiteboard = dynamic(() => import("./whiteboard"), {
+  loading: () => (
+    <div className="grid h-full place-items-center text-sm text-ocean">
+      Loading whiteboard…
+    </div>
+  ),
+});
+
+type Tab = "code" | "whiteboard";
+
 const MIN_SPLIT = 30;
 const MAX_SPLIT = 80;
 
@@ -30,6 +42,7 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
   const [color] = useState(() => pickPeerColor(awareness));
   const [runError, setRunError] = useState<string | null>(null);
   const [split, setSplit] = useState(62);
+  const [tab, setTab] = useState<Tab>("code");
   const main = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -128,20 +141,50 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
         className="flex min-h-0 flex-1 flex-col md:flex-row"
         style={{ "--split": `${split}%` } as React.CSSProperties}
       >
-        <section
-          aria-label="Code"
-          className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-none md:basis-(--split)"
-        >
-          <div className="flex h-10 shrink-0 items-center border-b border-line bg-mist px-4 font-mono text-xs text-ocean">
-            {LANGUAGES[meta.language].file}
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-none md:basis-(--split)">
+          <div
+            role="tablist"
+            aria-label="Workspace"
+            className="flex h-10 shrink-0 items-stretch gap-1 border-b border-line bg-mist px-2"
+          >
+            <TabButton
+              id="code"
+              active={tab}
+              onSelect={setTab}
+              label={LANGUAGES[meta.language].file}
+              mono
+            />
+            <TabButton
+              id="whiteboard"
+              active={tab}
+              onSelect={setTab}
+              label="Whiteboard"
+            />
           </div>
-          <div className="min-h-0 flex-1">
+          {/* The editor stays mounted so its scroll position and undo history survive tab switches. */}
+          <div
+            role="tabpanel"
+            id="panel-code"
+            aria-labelledby="tab-code"
+            hidden={tab !== "code"}
+            className="min-h-0 flex-1"
+          >
             <CodeEditor
               doc={doc}
               awareness={awareness}
               language={meta.language}
             />
           </div>
+          {tab === "whiteboard" && (
+            <div
+              role="tabpanel"
+              id="panel-whiteboard"
+              aria-labelledby="tab-whiteboard"
+              className="min-h-0 flex-1"
+            >
+              <Whiteboard doc={doc} awareness={awareness} />
+            </div>
+          )}
         </section>
 
         {/* biome-ignore lint/a11y/useSemanticElements: a focusable resize handle is a widget separator, which <hr> can't be */}
@@ -168,6 +211,39 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+function TabButton({
+  id,
+  active,
+  onSelect,
+  label,
+  mono = false,
+}: {
+  id: Tab;
+  active: Tab;
+  onSelect: (tab: Tab) => void;
+  label: string;
+  mono?: boolean;
+}) {
+  const selected = id === active;
+  return (
+    <button
+      type="button"
+      role="tab"
+      id={`tab-${id}`}
+      aria-controls={`panel-${id}`}
+      aria-selected={selected}
+      onClick={() => onSelect(id)}
+      className={`-mb-px border-b-2 px-3 text-xs transition ${mono ? "font-mono" : "font-medium"} ${
+        selected
+          ? "border-ocean text-ink"
+          : "border-transparent text-ocean hover:text-ink"
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 
