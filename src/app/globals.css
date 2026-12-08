@@ -1,26 +1,36 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Palette: Ocean #586879 · Wave #92a4ac · Foam #f9fbfd · Ciel #c6d1db.
+ * Ink, deep, mist and line are darker/lighter steps of the same blue-grey.
+ */
+@theme {
+  --color-ocean: #586879;
+  --color-wave: #92a4ac;
+  --color-foam: #f9fbfd;
+  --color-ciel: #c6d1db;
+  --color-ink: #24303b;
+  --color-deep: #2e3a46;
+  --color-abyss: #232d37;
+  --color-mist: #eef2f6;
+  --color-line: #dbe2e9;
+  --color-coral: #c8664a;
+  --color-kelp: #4f8f78;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-foam);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-ciel) 80%, transparent);
 }
