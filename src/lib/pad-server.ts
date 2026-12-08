@@ -7,25 +7,9 @@ if (!serverUrl) {
 
 export const PAD_WS_URL = `${serverUrl.replace(/^http/, "ws")}/ws`;
 
-async function post(path: string, body?: unknown): Promise<Response> {
-  const res = await fetch(`${serverUrl}${path}`, {
-    method: "POST",
-    headers: body ? { "content-type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const { error } = (await res.json()) as { error: string };
-    throw new Error(error);
-  }
-  return res;
-}
-
 export async function createPad(): Promise<string> {
-  const res = await post("/rooms");
-  const { code } = (await res.json()) as { code: string };
-  return code;
-}
-
-export async function runPad(code: string, name: string): Promise<void> {
-  await post(`/rooms/${code}/run`, { name });
+  const res = await fetch(`${serverUrl}/rooms`, { method: "POST" });
+  const body = (await res.json()) as { code: string } | { error: string };
+  if ("error" in body) throw new Error(body.error);
+  return body.code;
 }

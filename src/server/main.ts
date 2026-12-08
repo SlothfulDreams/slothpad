@@ -1,11 +1,10 @@
-// Standalone pad server: in-memory Yjs rooms over WebSockets + sandboxed runs.
+// Standalone pad server: in-memory Yjs rooms over WebSockets.
 // Run with `node src/server/main.ts` (Node type stripping).
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 import { ROOM_CODE_PATTERN } from "../lib/pad-doc.ts";
 import { handleApi } from "./api.ts";
 import { getRoom } from "./rooms.ts";
-import { availableLanguages } from "./runner.ts";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -23,7 +22,7 @@ const wss = new WebSocketServer({
 });
 
 const server = createServer((req, res) => {
-  void handleApi(req, res, clientOrigin);
+  handleApi(req, res, clientOrigin);
 });
 
 server.on("upgrade", (req, socket, head) => {
@@ -46,5 +45,4 @@ server.on("upgrade", (req, socket, head) => {
 server.listen(port, () => {
   console.log(`> pad server on http://localhost:${port}`);
   console.log(`> accepting ${clientOrigin}`);
-  console.log(`> languages: ${availableLanguages().join(", ")}`);
 });

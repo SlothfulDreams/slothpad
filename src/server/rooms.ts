@@ -5,16 +5,13 @@ import { WebSocket } from "ws";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
-import { LANGUAGES } from "../lib/languages.ts";
+import { LANGUAGE_IDS, LANGUAGES } from "../lib/languages.ts";
 import {
   codeText,
   metaMap,
   ROOM_CODE_ALPHABET,
   readMeta,
-  type TerminalEntry,
-  terminalArray,
 } from "../lib/pad-doc.ts";
-import { availableLanguages, execute } from "./runner.ts";
 
 const MESSAGE_SYNC = 0;
 const MESSAGE_AWARENESS = 1;
@@ -22,14 +19,9 @@ const MESSAGE_AWARENESS = 1;
 /** A pad with nobody connected is thrown away after this long. */
 const IDLE_TTL_MS = 30 * 60_000;
 const MAX_ROOMS = 200;
-const MAX_TERMINAL_ENTRIES = 2_000;
 const PING_INTERVAL_MS = 30_000;
-const OUTPUT_FLUSH_MS = 50;
-
-const SERVER_ORIGIN = Symbol("server");
 
 export class RoomLimitError extends Error {}
-export class UnsupportedLanguageError extends Error {}
 
 export class Room {
   readonly code: string;
@@ -38,23 +30,20 @@ export class Room {
   /** Each connection and the awareness client ids it controls. */
   private readonly conns = new Map<WebSocket, Set<number>>();
   private idleTimer: NodeJS.Timeout | undefined;
-  private runAbort: AbortController | null = null;
-  private runCount = 0;
 
   constructor(code: string) {
     this.code = code;
     this.awareness.setLocalState(null);
 
-    const languages = availableLanguages();
     this.doc.transact(() => {
       const meta = metaMap(this.doc);
-      meta.set("languages", languages);
-      meta.set("language", languages[0]);
-      meta.set("runningBy", null);
-      for (const id of languages) {
+      meta.set("language", LANGUAGE_IDS[0]);
+      meta.set("running", null);
+      meta.set("runCount", 0);
+      for (const id of LANGUAGE_IDS) {
         codeText(this.doc, id).insert(0, LANGUAGES[id].template);
       }
-    }, SERVER_ORIGIN);
+    });
 
     this.doc.on("update", (update: Uint8Array) => {
       const encoder = encoding.createEncoder();
@@ -78,6 +67,12 @@ export class Room {
         if (controlled) {
           for (const id of added) controlled.add(id);
           for (const id of removed) controlled.delete(id);
+        }
+        // Code runs in the runner's browser. If they leave mid-run (closed tab,
+        // dropped connection, presence timeout), unblock Run for everyone else.
+        const { running } = readMeta(this.doc);
+        if (running && removed.includes(running.clientId)) {
+          metaMap(this.doc).set("running", null);
         }
         const changed = [...added, ...updated, ...removed];
         const encoder = encoding.createEncoder();
@@ -143,75 +138,6 @@ export class Room {
     }
   }
 
-  /** Runs the pad's current code. Returns false if a run is already going. */
-  startRun(by: string): boolean {
-    if (this.runAbort) return false;
-    // Any client can write `meta.language`, so check it before trusting it.
-    const { language } = readMeta(this.doc);
-    if (!availableLanguages().includes(language)) {
-      throw new UnsupportedLanguageError(`Can't run language "${language}"`);
-    }
-    const source = codeText(this.doc, language).toString();
-    const abort = new AbortController();
-    this.runAbort = abort;
-    this.runCount += 1;
-
-    this.doc.transact(() => {
-      metaMap(this.doc).set("runningBy", by);
-      this.appendTerminal([
-        { type: "run", id: this.runCount, by, language, at: Date.now() },
-      ]);
-    }, SERVER_ORIGIN);
-
-    let pending: TerminalEntry[] = [];
-    let flushTimer: NodeJS.Timeout | undefined;
-    const flush = () => {
-      flushTimer = undefined;
-      if (pending.length === 0) return;
-      const entries = pending;
-      pending = [];
-      this.doc.transact(() => this.appendTerminal(entries), SERVER_ORIGIN);
-    };
-
-    execute(language, source, {
-      signal: abort.signal,
-      onOutput: (stream, text) => {
-        const last = pending.at(-1);
-        if (last?.type === stream) last.text += text;
-        else pending.push({ type: stream, text });
-        flushTimer ??= setTimeout(flush, OUTPUT_FLUSH_MS);
-      },
-    })
-      .then((result) => {
-        pending.push({ type: "exit", ...result });
-      })
-      .catch((error: unknown) => {
-        console.error(`[${this.code}] run failed`, error);
-        pending.push({
-          type: "error",
-          text: error instanceof Error ? error.message : String(error),
-        });
-      })
-      .finally(() => {
-        clearTimeout(flushTimer);
-        this.runAbort = null;
-        if (abort.signal.aborted) return;
-        this.doc.transact(() => {
-          flush();
-          metaMap(this.doc).set("runningBy", null);
-        }, SERVER_ORIGIN);
-      });
-
-    return true;
-  }
-
-  private appendTerminal(entries: TerminalEntry[]) {
-    const terminal = terminalArray(this.doc);
-    terminal.push(entries);
-    const overflow = terminal.length - MAX_TERMINAL_ENTRIES;
-    if (overflow > 0) terminal.delete(0, overflow);
-  }
-
   private handleMessage(ws: WebSocket, message: Uint8Array) {
     const decoder = decoding.createDecoder(message);
     const type = decoding.readVarUint(decoder);
@@ -253,7 +179,6 @@ export class Room {
     clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => {
       rooms.delete(this.code);
-      this.runAbort?.abort();
       this.awareness.destroy();
       this.doc.destroy();
       console.log(`[${this.code}] expired`);

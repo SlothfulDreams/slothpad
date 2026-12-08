@@ -3,12 +3,13 @@
 import type * as Y from "yjs";
 import type { LanguageId } from "./languages.ts";
 
+/** The person whose browser is currently running the pad's code. */
+export type ActiveRun = { by: string; clientId: number };
+
 export type PadMeta = {
-  /** Languages this server can run, in menu order. */
-  languages: LanguageId[];
   language: LanguageId;
-  /** Display name of whoever started the current run, or null when idle. */
-  runningBy: string | null;
+  running: ActiveRun | null;
+  runCount: number;
 };
 
 export type TerminalEntry =
@@ -25,9 +26,11 @@ export type TerminalEntry =
       code: number | null;
       durationMs: number;
       timedOut: boolean;
+      stopped: boolean;
       truncated: boolean;
-    }
-  | { type: "error"; text: string };
+    };
+
+const MAX_TERMINAL_ENTRIES = 2_000;
 
 export const metaMap = (doc: Y.Doc) =>
   doc.getMap<PadMeta[keyof PadMeta]>("meta");
@@ -44,10 +47,18 @@ export const drawingMap = <T>(doc: Y.Doc) => doc.getMap<T>("drawing");
 export function readMeta(doc: Y.Doc): PadMeta {
   const meta = metaMap(doc);
   return {
-    languages: meta.get("languages") as LanguageId[],
     language: meta.get("language") as LanguageId,
-    runningBy: meta.get("runningBy") as string | null,
+    running: meta.get("running") as ActiveRun | null,
+    runCount: meta.get("runCount") as number,
   };
+}
+
+/** Appends to the terminal, dropping the oldest entries past the cap. */
+export function appendTerminal(doc: Y.Doc, entries: TerminalEntry[]) {
+  const terminal = terminalArray(doc);
+  terminal.push(entries);
+  const overflow = terminal.length - MAX_TERMINAL_ENTRIES;
+  if (overflow > 0) terminal.delete(0, overflow);
 }
 
 /** Room codes: 6 chars, no lookalikes (0/O, 1/I/L). */

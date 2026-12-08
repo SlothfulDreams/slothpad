@@ -3,7 +3,7 @@ import { LANGUAGE_IDS, LANGUAGES } from "@/lib/languages";
 
 const FEATURES = [
   ["Live editor", "Everyone types in the same file, with named cursors."],
-  ["Run it", "Compile and run in a sandbox. Output is shared."],
+  ["Run it", "Code runs in your browser, and everyone sees the output."],
   ["Whiteboard", "An Excalidraw board for diagrams and scribbles."],
   ["No accounts", "Nothing is saved. Idle pads vanish after 30 minutes."],
 ] as const;

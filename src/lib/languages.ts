@@ -1,20 +1,12 @@
 // Shared by the browser bundle and the Node server (run with type stripping),
 // so this file must stay dependency-free and use erasable TypeScript only.
 
+/** Languages that can run in the browser (see components/pad/run). */
 export const LANGUAGE_IDS = [
   "python",
   "javascript",
   "typescript",
-  "go",
-  "rust",
-  "java",
-  "c",
-  "cpp",
-  "ruby",
-  "bash",
   "lua",
-  "perl",
-  "zig",
 ] as const;
 
 export type LanguageId = (typeof LANGUAGE_IDS)[number];
@@ -22,7 +14,7 @@ export type LanguageId = (typeof LANGUAGE_IDS)[number];
 export type Language = {
   id: LanguageId;
   label: string;
-  /** Source file name the code is written to before running. */
+  /** File name shown on the editor tab. */
   file: string;
   template: string;
 };
@@ -61,102 +53,6 @@ console.log(greet("slothpad"));
 console.log(greet("slothpad"));
 `,
   },
-  go: {
-    id: "go",
-    label: "Go",
-    file: "main.go",
-    template: `package main
-
-import "fmt"
-
-func greet(name string) string {
-	return fmt.Sprintf("Hello, %s!", name)
-}
-
-func main() {
-	fmt.Println(greet("slothpad"))
-}
-`,
-  },
-  rust: {
-    id: "rust",
-    label: "Rust",
-    file: "main.rs",
-    template: `fn greet(name: &str) -> String {
-    format!("Hello, {name}!")
-}
-
-fn main() {
-    println!("{}", greet("slothpad"));
-}
-`,
-  },
-  java: {
-    id: "java",
-    label: "Java",
-    file: "Main.java",
-    template: `public class Main {
-    static String greet(String name) {
-        return "Hello, " + name + "!";
-    }
-
-    public static void main(String[] args) {
-        System.out.println(greet("slothpad"));
-    }
-}
-`,
-  },
-  c: {
-    id: "c",
-    label: "C",
-    file: "main.c",
-    template: `#include <stdio.h>
-
-int main(void) {
-    printf("Hello, %s!\\n", "slothpad");
-    return 0;
-}
-`,
-  },
-  cpp: {
-    id: "cpp",
-    label: "C++",
-    file: "main.cpp",
-    template: `#include <iostream>
-#include <string>
-
-std::string greet(const std::string& name) {
-    return "Hello, " + name + "!";
-}
-
-int main() {
-    std::cout << greet("slothpad") << std::endl;
-    return 0;
-}
-`,
-  },
-  ruby: {
-    id: "ruby",
-    label: "Ruby",
-    file: "main.rb",
-    template: `def greet(name)
-  "Hello, #{name}!"
-end
-
-puts greet("slothpad")
-`,
-  },
-  bash: {
-    id: "bash",
-    label: "Bash",
-    file: "main.sh",
-    template: `greet() {
-  echo "Hello, $1!"
-}
-
-greet "slothpad"
-`,
-  },
   lua: {
     id: "lua",
     label: "Lua",
@@ -166,32 +62,6 @@ greet "slothpad"
 end
 
 print(greet("slothpad"))
-`,
-  },
-  perl: {
-    id: "perl",
-    label: "Perl",
-    file: "main.pl",
-    template: `use strict;
-use warnings;
-
-sub greet {
-    my ($name) = @_;
-    return "Hello, $name!";
-}
-
-print greet("slothpad"), "\\n";
-`,
-  },
-  zig: {
-    id: "zig",
-    label: "Zig",
-    file: "main.zig",
-    template: `const std = @import("std");
-
-pub fn main() void {
-    std.debug.print("Hello, {s}!\\n", .{"slothpad"});
-}
 `,
   },
 };

@@ -2,15 +2,15 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { LANGUAGES, type LanguageId } from "@/lib/languages";
+import { useEffect, useRef, useState } from "react";
+import { LANGUAGE_IDS, LANGUAGES, type LanguageId } from "@/lib/languages";
 import { metaMap } from "@/lib/pad-doc";
-import { runPad } from "@/lib/pad-server";
 import { CodeEditor } from "./code-editor";
 import { pickPeerColor, usePadMeta, usePeers } from "./pad-state";
 import { Participants } from "./participants";
 import { Terminal } from "./terminal";
 import type { ConnectionStatus, PadSession } from "./use-pad-connection";
+import { usePadRunner } from "./use-pad-runner";
 
 type Props = {
   code: string;
@@ -40,7 +40,6 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
   const meta = usePadMeta(doc);
   const peers = usePeers(awareness);
   const [color] = useState(() => pickPeerColor(awareness));
-  const [runError, setRunError] = useState<string | null>(null);
   const [split, setSplit] = useState(62);
   const [tab, setTab] = useState<Tab>("code");
   const main = useRef<HTMLDivElement>(null);
@@ -53,14 +52,7 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
     });
   }, [awareness, name, color]);
 
-  const run = useCallback(async () => {
-    setRunError(null);
-    try {
-      await runPad(code, name);
-    } catch (error) {
-      setRunError(error instanceof Error ? error.message : String(error));
-    }
-  }, [code, name]);
+  const { run, stop } = usePadRunner(doc, name);
 
   // ⌘/Ctrl+Enter runs from anywhere, including inside the editor.
   useEffect(() => {
@@ -68,7 +60,7 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         event.stopPropagation();
-        void run();
+        run();
       }
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
@@ -107,28 +99,42 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
           onChange={(e) => setLanguage(e.target.value as LanguageId)}
           className="h-8 rounded-md border border-wave/50 bg-deep/30 pr-7 pl-2.5 text-sm text-foam focus:border-foam focus:outline-none [&>option]:text-ink"
         >
-          {meta.languages.map((id) => (
+          {LANGUAGE_IDS.map((id) => (
             <option key={id} value={id}>
               {LANGUAGES[id].label}
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          onClick={() => void run()}
-          disabled={meta.runningBy !== null || status !== "connected"}
-          title="Run (⌘/Ctrl + Enter)"
-          className="flex h-8 items-center gap-2 rounded-md bg-foam px-3.5 font-medium text-ocean shadow-sm transition hover:bg-white active:translate-y-px disabled:opacity-60"
-        >
-          <svg
-            viewBox="0 0 12 12"
-            aria-hidden="true"
-            className="size-3 fill-current"
+        {stop ? (
+          <button
+            type="button"
+            onClick={stop}
+            className="flex h-8 items-center gap-2 rounded-md bg-coral px-3.5 font-medium text-white shadow-sm transition hover:brightness-110 active:translate-y-px"
           >
-            <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.7-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
-          </svg>
-          {meta.runningBy ? "Running…" : "Run"}
-        </button>
+            <span
+              aria-hidden="true"
+              className="size-2.5 rounded-[2px] bg-current"
+            />
+            Stop
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={run}
+            disabled={meta.running !== null}
+            title="Run (⌘/Ctrl + Enter)"
+            className="flex h-8 items-center gap-2 rounded-md bg-foam px-3.5 font-medium text-ocean shadow-sm transition hover:bg-white active:translate-y-px disabled:opacity-60"
+          >
+            <svg
+              viewBox="0 0 12 12"
+              aria-hidden="true"
+              className="size-3 fill-current"
+            >
+              <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.7-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
+            </svg>
+            {meta.running ? "Running…" : "Run"}
+          </button>
+        )}
 
         <div className="ml-auto flex items-center gap-4">
           <Participants peers={peers} onRename={onRename} />
@@ -207,7 +213,7 @@ export function Workspace({ code, session, status, name, onRename }: Props) {
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <Terminal doc={doc} runningBy={meta.runningBy} runError={runError} />
+          <Terminal doc={doc} runningBy={meta.running?.by ?? null} />
         </div>
       </div>
     </div>

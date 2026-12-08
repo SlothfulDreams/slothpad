@@ -6,11 +6,7 @@ import { LANGUAGES } from "@/lib/languages";
 import { type TerminalEntry, terminalArray } from "@/lib/pad-doc";
 import { useTerminal } from "./pad-state";
 
-type Props = {
-  doc: Y.Doc;
-  runningBy: string | null;
-  runError: string | null;
-};
+type Props = { doc: Y.Doc; runningBy: string | null };
 
 const time = (at: number) =>
   new Date(at).toLocaleTimeString([], {
@@ -32,15 +28,15 @@ function Entry({ entry }: { entry: TerminalEntry }) {
       return <span>{entry.text}</span>;
     case "stderr":
       return <span className="text-[#f0a58c]">{entry.text}</span>;
-    case "error":
-      return <div className="text-[#f0a58c]">✗ {entry.text}</div>;
     case "exit": {
-      const ok = entry.code === 0 && !entry.timedOut;
+      const ok = entry.code === 0;
       const status = entry.timedOut
-        ? "timed out"
-        : entry.code === null
-          ? "killed"
-          : `exited ${entry.code}`;
+        ? "timed out after 10 s"
+        : entry.stopped
+          ? "stopped"
+          : entry.code === null
+            ? "cut off"
+            : `exited ${entry.code}`;
       return (
         <div className={ok ? "text-[#9fd3b5]" : "text-[#f0a58c]"}>
           {ok ? "✓" : "✗"} {status} · {entry.durationMs} ms
@@ -53,7 +49,7 @@ function Entry({ entry }: { entry: TerminalEntry }) {
   }
 }
 
-export function Terminal({ doc, runningBy, runError }: Props) {
+export function Terminal({ doc, runningBy }: Props) {
   const entries = useTerminal(doc);
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -81,10 +77,9 @@ export function Terminal({ doc, runningBy, runError }: Props) {
         {runningBy && (
           <span className="flex items-center gap-1.5 text-wave">
             <span className="size-1.5 animate-pulse rounded-full bg-[#9fd3b5]" />
-            Running for {runningBy}…
+            Running in {runningBy}&apos;s browser…
           </span>
         )}
-        {runError && <span className="text-[#f0a58c]">{runError}</span>}
         <button
           type="button"
           onClick={clear}

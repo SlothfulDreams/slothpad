@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   turbopack: {
     root: import.meta.dirname,
+    resolveAlias: {
+      module: { browser: "./src/lib/empty-module.ts" },
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

@@ -1,9 +1,5 @@
-import { cpp } from "@codemirror/lang-cpp";
-import { go } from "@codemirror/lang-go";
-import { java } from "@codemirror/lang-java";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
-import { rust } from "@codemirror/lang-rust";
 import {
   HighlightStyle,
   indentUnit,
@@ -11,9 +7,6 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { lua } from "@codemirror/legacy-modes/mode/lua";
-import { perl } from "@codemirror/legacy-modes/mode/perl";
-import { ruby } from "@codemirror/legacy-modes/mode/ruby";
-import { shell } from "@codemirror/legacy-modes/mode/shell";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
@@ -22,7 +15,7 @@ import type { LanguageId } from "@/lib/languages";
 const FOUR = "    ";
 const TWO = "  ";
 
-/** Syntax mode and indentation per language. Zig has no CodeMirror mode. */
+/** Syntax mode and indentation per language. */
 export function languageSupport(language: LanguageId): Extension {
   switch (language) {
     case "python":
@@ -31,25 +24,8 @@ export function languageSupport(language: LanguageId): Extension {
       return [javascript(), indentUnit.of(TWO)];
     case "typescript":
       return [javascript({ typescript: true }), indentUnit.of(TWO)];
-    case "go":
-      return [go(), indentUnit.of("\t")];
-    case "rust":
-      return [rust(), indentUnit.of(FOUR)];
-    case "java":
-      return [java(), indentUnit.of(FOUR)];
-    case "c":
-    case "cpp":
-      return [cpp(), indentUnit.of(FOUR)];
-    case "ruby":
-      return [StreamLanguage.define(ruby), indentUnit.of(TWO)];
-    case "bash":
-      return [StreamLanguage.define(shell), indentUnit.of(TWO)];
     case "lua":
       return [StreamLanguage.define(lua), indentUnit.of(TWO)];
-    case "perl":
-      return [StreamLanguage.define(perl), indentUnit.of(FOUR)];
-    case "zig":
-      return [indentUnit.of(FOUR)];
   }
 }
 
