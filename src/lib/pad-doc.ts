@@ -62,5 +62,14 @@ export function appendTerminal(doc: Y.Doc, entries: TerminalEntry[]) {
 }
 
 /** Room codes: 6 chars, no lookalikes (0/O, 1/I/L). */
-export const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const ROOM_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
+
+export function generateRoomCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  // 256 % 31 leaves a negligible bias, fine for a throwaway pad code.
+  return Array.from(
+    bytes,
+    (byte) => ROOM_CODE_ALPHABET[byte % ROOM_CODE_ALPHABET.length],
+  ).join("");
+}

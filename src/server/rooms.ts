@@ -1,17 +1,12 @@
-import { randomInt } from "node:crypto";
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
-import { WebSocket } from "ws";
+// Type-only: on Vercel the socket comes from @vercel/functions' own copy of `ws`.
+import type { WebSocket } from "ws";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
 import { LANGUAGE_IDS, LANGUAGES } from "../lib/languages.ts";
-import {
-  codeText,
-  metaMap,
-  ROOM_CODE_ALPHABET,
-  readMeta,
-} from "../lib/pad-doc.ts";
+import { codeText, metaMap, readMeta } from "../lib/pad-doc.ts";
 
 const MESSAGE_SYNC = 0;
 const MESSAGE_AWARENESS = 1;
@@ -20,8 +15,29 @@ const MESSAGE_AWARENESS = 1;
 const IDLE_TTL_MS = 30 * 60_000;
 const MAX_ROOMS = 200;
 const PING_INTERVAL_MS = 30_000;
+const WS_OPEN = 1;
 
 export class RoomLimitError extends Error {}
+
+/**
+ * The starting state of every pad (templates + default meta), written by a fixed
+ * client id so every server instance produces byte-identical items. A client
+ * reconnecting to a fresh instance then merges its copy without duplicating text.
+ */
+const SEED_UPDATE = (() => {
+  const seed = new Y.Doc();
+  seed.clientID = 0;
+  seed.transact(() => {
+    const meta = metaMap(seed);
+    meta.set("language", LANGUAGE_IDS[0]);
+    meta.set("running", null);
+    meta.set("runCount", 0);
+    for (const id of LANGUAGE_IDS) {
+      codeText(seed, id).insert(0, LANGUAGES[id].template);
+    }
+  });
+  return Y.encodeStateAsUpdate(seed);
+})();
 
 export class Room {
   readonly code: string;
@@ -35,15 +51,7 @@ export class Room {
     this.code = code;
     this.awareness.setLocalState(null);
 
-    this.doc.transact(() => {
-      const meta = metaMap(this.doc);
-      meta.set("language", LANGUAGE_IDS[0]);
-      meta.set("running", null);
-      meta.set("runCount", 0);
-      for (const id of LANGUAGE_IDS) {
-        codeText(this.doc, id).insert(0, LANGUAGES[id].template);
-      }
-    });
+    Y.applyUpdate(this.doc, SEED_UPDATE);
 
     this.doc.on("update", (update: Uint8Array) => {
       const encoder = encoding.createEncoder();
@@ -62,8 +70,7 @@ export class Room {
         }: { added: number[]; updated: number[]; removed: number[] },
         origin: unknown,
       ) => {
-        const controlled =
-          origin instanceof WebSocket ? this.conns.get(origin) : undefined;
+        const controlled = this.conns.get(origin as WebSocket);
         if (controlled) {
           for (const id of added) controlled.add(id);
           for (const id of removed) controlled.delete(id);
@@ -171,7 +178,7 @@ export class Room {
 
   private broadcast(message: Uint8Array) {
     for (const ws of this.conns.keys()) {
-      if (ws.readyState === WebSocket.OPEN) ws.send(message);
+      if (ws.readyState === WS_OPEN) ws.send(message);
     }
   }
 
@@ -188,22 +195,14 @@ export class Room {
 
 const rooms = new Map<string, Room>();
 
-export function createRoom(): Room {
+/** Pads are created on first connect; the code is picked by the browser. */
+export function getOrCreateRoom(code: string): Room {
+  const existing = rooms.get(code);
+  if (existing) return existing;
   if (rooms.size >= MAX_ROOMS) {
     throw new RoomLimitError("Too many active pads, try again later");
   }
-  let code: string;
-  do {
-    code = Array.from(
-      { length: 6 },
-      () => ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)],
-    ).join("");
-  } while (rooms.has(code));
   const room = new Room(code);
   rooms.set(code, room);
   return room;
-}
-
-export function getRoom(code: string): Room | undefined {
-  return rooms.get(code);
 }

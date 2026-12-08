@@ -2,7 +2,7 @@
 
 A throwaway pad for pairing on code. Create a pad, share the 6-character code, then
 write, run and sketch together in real time. No accounts and no database: pads live in
-memory and disappear 30 minutes after the last person leaves.
+memory and disappear 30 minutes after the last person leaves. Runs entirely on Vercel.
 
 - **Live editor**: CodeMirror 6 synced with Yjs, with named cursors and selections and per-user undo
 - **Run in the browser**: Python (Pyodide), JavaScript, TypeScript and Lua (wasmoon), in a Web Worker
@@ -11,53 +11,57 @@ memory and disappear 30 minutes after the last person leaves.
 
 ## How it fits together
 
+Everything deploys as one Next.js app on Vercel:
+
 ```
-Next.js app (Vercel or anywhere)               pad server (one long-running Node process)
-  /          create / join  ──POST /rooms─────▶  rooms in memory (Y.Doc + presence)
-  /[code]    the pad        ──wss /ws/:code───▶  Yjs sync + awareness
-             Run → Web Worker in the runner's browser, output written into the Y.Doc
+/            landing page; "Create a pad" picks a random code in the browser
+/[code]      the pad
+/ws/[code]   WebSocket route (Vercel Functions `upgradeWebSocket()`): Yjs sync + presence
+Run          Web Worker in the runner's browser, output written into the shared Y.Doc
 ```
 
-The pad server only relays and holds pad state, and never executes code. It's a separate
-process because a pad's state lives in its memory, so every participant has to reach the same
-instance, which serverless functions can't guarantee.
+A pad is created the first time someone connects to its code and lives in the memory of the
+function instance that holds the socket. It's deleted 30 minutes after the last person leaves.
+
+**Caveats of keeping pads in memory on Vercel:**
+
+- Vercel doesn't guarantee that everyone in a pad reaches the same function instance. If two people
+  land on different instances they won't see each other's changes until a reconnect brings them
+  together. This is rare for small pads, since Fluid compute packs connections onto warm instances.
+- Sockets close when the function hits its max duration (5 min by default), and clients
+  reconnect automatically. If a reconnect lands on a fresh instance, the browsers re-upload the
+  pad: every instance seeds the starting templates identically, so nothing gets duplicated.
 
 ```
 src/
-  app/                  Next.js routes (landing page, /[code] pad)
+  app/ws/[code]/        WebSocket route handler (Vercel)
+  app/                  landing page and /[code] pad
   components/home/      create / join form
   components/pad/       workspace, editor, terminal, whiteboard, presence
   components/pad/run/   browser runners: one Web Worker per language
-  lib/                  shared by browser and server: languages, Y.Doc schema, server client
-  server/               pad server: main.ts (http + ws), rooms.ts (Yjs rooms)
+  lib/                  shared by browser and server: languages, Y.Doc schema
+  server/rooms.ts       Yjs rooms: sync, presence, idle expiry
+  server/main.ts        local pad server used by `bun run dev`
 ```
 
 ## Development
 
-Requires Node 24+ (the pad server runs TypeScript directly) and Bun.
+Requires Node 24+ (the local pad server runs TypeScript directly) and Bun.
 
 ```bash
 bun install
-bun run dev     # Next.js on :3000 + pad server on :4000
+bun run dev     # Next.js on :3000 + local pad server on :4000
 ```
 
-## Configuration
-
-| Where | Variable | Example |
-| --- | --- | --- |
-| Next.js (build time) | `NEXT_PUBLIC_PAD_SERVER_URL` | `https://pad.example.com` |
-| pad server | `PORT` | `4000` |
-| pad server | `CLIENT_ORIGIN` | `https://slothpad.vercel.app` |
-
-`.env.development` sets the Next.js value for local dev. The pad server only accepts HTTP and
-WebSocket requests from `CLIENT_ORIGIN`.
+`upgradeWebSocket()` only works on Vercel, so in development `next dev` proxies `/ws/*` to
+`src/server/main.ts` (see `next.config.ts`). It uses the same room code. `vercel dev`
+works too.
 
 ## Deploying
 
-- **Frontend**: deploy the Next.js app as usual, e.g. on Vercel, with `NEXT_PUBLIC_PAD_SERVER_URL` set.
-- **Pad server**: one always-on instance anywhere that runs Node and allows WebSockets
-  (Fly.io, Railway, Render, a VPS), behind TLS: `PORT=4000 CLIENT_ORIGIN=… bun run start:pad`.
-  Run exactly one instance, since rooms are in memory.
+Import the repo on Vercel with the default settings (Bun is detected from `bun.lock`). No
+environment variables are needed. WebSockets require Fluid compute, which is on by default for
+new projects.
 
 ## Running code
 

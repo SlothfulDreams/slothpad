@@ -13,7 +13,7 @@ const NAME_KEY = "slothpad:name";
 export default function PadRoom() {
   const { code: rawCode } = useParams<{ code: string }>();
   const code = rawCode.toUpperCase();
-  if (!ROOM_CODE_PATTERN.test(code)) return <PadMissing code={rawCode} />;
+  if (!ROOM_CODE_PATTERN.test(code)) return <InvalidCode code={rawCode} />;
   return <PadSessionView code={code} />;
 }
 
@@ -27,8 +27,6 @@ function PadSessionView({ code }: { code: string }) {
     setName(next);
     setRenaming(false);
   };
-
-  if (status === "missing") return <PadMissing code={code} />;
 
   return (
     <>
@@ -54,12 +52,11 @@ function PadSessionView({ code }: { code: string }) {
   );
 }
 
-function PadMissing({ code }: { code: string }) {
+function InvalidCode({ code }: { code: string }) {
   return (
-    <PadMessage title={`There's no pad called ${code}`}>
+    <PadMessage title={`"${code}" isn't a pad code`}>
       <p className="max-w-sm text-center text-sm text-ocean">
-        Pads disappear 30 minutes after everyone leaves. Check the code, or
-        start a new one.
+        Pad codes are 6 letters and numbers, like K7P2QX.
       </p>
       <Link
         href="/"

@@ -1,27 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState, useTransition } from "react";
-import { ROOM_CODE_PATTERN } from "@/lib/pad-doc";
-import { createPad } from "@/lib/pad-server";
+import { type FormEvent, useState } from "react";
+import { generateRoomCode, ROOM_CODE_PATTERN } from "@/lib/pad-doc";
 
 export function StartPad() {
   const router = useRouter();
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [creating, startCreating] = useTransition();
 
-  const create = () => {
-    setError(null);
-    startCreating(async () => {
-      try {
-        const code = await createPad();
-        router.push(`/${code}`);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not create a pad");
-      }
-    });
-  };
+  // A pad comes into existence when its first person connects.
+  const create = () => router.push(`/${generateRoomCode()}`);
 
   const join = (event: FormEvent) => {
     event.preventDefault();
@@ -38,10 +27,9 @@ export function StartPad() {
       <button
         type="button"
         onClick={create}
-        disabled={creating}
-        className="h-12 rounded-lg bg-ocean px-6 text-[15px] font-medium text-foam shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_8px_24px_-12px_rgb(46_58_70/0.6)] transition hover:bg-deep active:translate-y-px disabled:opacity-70"
+        className="h-12 rounded-lg bg-ocean px-6 text-[15px] font-medium text-foam shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_8px_24px_-12px_rgb(46_58_70/0.6)] transition hover:bg-deep active:translate-y-px"
       >
-        {creating ? "Creating pad…" : "Create a pad"}
+        Create a pad
       </button>
 
       <div className="flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-wave">

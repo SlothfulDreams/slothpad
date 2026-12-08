@@ -286,7 +286,6 @@ const STATUS_LABEL: Record<ConnectionStatus, string> = {
   connected: "Live",
   connecting: "Connecting…",
   disconnected: "Offline. Reconnecting…",
-  missing: "Pad closed",
 };
 
 function ConnectionBadge({ status }: { status: ConnectionStatus }) {
